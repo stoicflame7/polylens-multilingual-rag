@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { summarizeYouTube } from "@/lib/gemini";
+import { saveVideo } from "@/lib/store";
 import { parseYouTubeId } from "@/lib/youtube";
 
 export const maxDuration = 120;
@@ -17,7 +18,18 @@ export const POST = async (req: Request) => {
 
   try {
     const result = await summarizeYouTube(id);
-    return NextResponse.json({ id, ...result });
+
+    let saved = true;
+    let saveError: string | undefined;
+    try {
+      await saveVideo(id, result);
+    } catch (e) {
+      saved = false;
+      saveError = e instanceof Error ? e.message : "Could not save.";
+      console.error("saveVideo failed:", e);
+    }
+
+    return NextResponse.json({ id, saved, saveError, ...result });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Something went wrong.";
     return NextResponse.json({ error: message }, { status: 500 });
