@@ -5,7 +5,7 @@ import type { VideoSummary, Segment } from "./schema";
 type Analysed = VideoSummary & { segments: Segment[] };
 
 /** Text embedded for each segment: English + original speech + on-screen text. */
-const segmentText = (s: Segment) => [s.english, s.speech, s.onScreen].filter(Boolean).join("\n");
+const segmentText = (s: Segment) => [s.english, s.detail, s.speech, s.onScreen].filter(Boolean).join("\n");
 
 export const saveVideo = async (id: string, v: Analysed) => {
   const vectors = await embedDocuments(v.segments.map(segmentText));
@@ -22,8 +22,8 @@ export const saveVideo = async (id: string, v: Analysed) => {
 
     for (const [i, s] of v.segments.entries()) {
       await tx`
-        insert into segments (video_id, start_seconds, time_label, speech, on_screen, english, embedding)
-        values (${id}, ${s.start}, ${s.time}, ${s.speech}, ${s.onScreen}, ${s.english}, ${toVector(vectors[i])}::vector)`;
+        insert into segments (video_id, start_seconds, time_label, speech, on_screen, english, detail, embedding)
+        values (${id}, ${s.start}, ${s.time}, ${s.speech}, ${s.onScreen}, ${s.english}, ${s.detail}, ${toVector(vectors[i])}::vector)`;
     }
   });
 };

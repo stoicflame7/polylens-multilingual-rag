@@ -12,6 +12,7 @@ const segmentSchema = z.object({
   speech: z.string(),
   onScreen: z.string().default(""),
   english: z.string(),
+  detail: z.string().default(""),
 });
 
 export const summarySchema = z.object({

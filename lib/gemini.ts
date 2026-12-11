@@ -9,17 +9,18 @@ Watch it and listen to it. Return ONLY JSON with this exact shape:
   "sourceLanguage": "Spanish" | "French" | "English" | "Other",
   "summary": string,
   "segments": [
-    { "time": "MM:SS", "speech": string, "onScreen": string, "english": string }
+    { "time": "MM:SS", "speech": string, "onScreen": string, "english": string, "detail": string }
   ]
 }
 Field rules:
 - title: short English title.
 - summary: 3-5 sentence English summary.
-- segments: 6-15 items, in order, covering the whole video.
+- segments: 10-20 items, in order, covering the whole video.
 - time: the real start of the segment, "MM:SS" ("H:MM:SS" if over an hour).
 - speech: a key line spoken, in the ORIGINAL language.
 - onScreen: slide or on-screen text in the ORIGINAL language, "" if none.
 - english: English explanation of that segment.
+- detail: 2-3 English sentences stating the actual facts, definitions, numbers or steps explained in that segment, not just its topic.
 Write every explanation in English. Only describe what is actually in the video.
 Never invent timestamps.`;
 
