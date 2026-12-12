@@ -4,9 +4,22 @@ import { useState } from "react";
 import type { VideoSummary, Segment } from "@/lib/schema";
 
 type Result = VideoSummary & { id: string; segments: Segment[] };
+type Citation = { time_label: string; start_seconds: number; english: string };
+type Answer = { answer: string; citations: Citation[] };
 
 // Model timestamps can be a few seconds off, so start playback slightly early.
 const LEAD_IN = 3;
+
+const post = async <T,>(path: string, payload: unknown): Promise<T> => {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ?? "Request failed");
+  return data;
+};
 
 const Page = () => {
   const [url, setUrl] = useState("");
@@ -15,25 +28,41 @@ const Page = () => {
   const [result, setResult] = useState<Result | null>(null);
   const [start, setStart] = useState(0);
 
-  const submit = async (e: React.FormEvent) => {
+  const [question, setQuestion] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [askError, setAskError] = useState("");
+  const [answer, setAnswer] = useState<Answer | null>(null);
+
+  const seek = (seconds: number) => setStart(Math.max(0, seconds - LEAD_IN));
+
+  const analyse = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError("");
     setResult(null);
+    setAnswer(null);
     try {
-      const res = await fetch("/api/summarize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Request failed");
-      setResult(data);
+      setResult(await post<Result>("/api/summarize", { url }));
       setStart(0);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Request failed");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const ask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!result) return;
+    setAsking(true);
+    setAskError("");
+    setAnswer(null);
+    try {
+      setAnswer(await post<Answer>("/api/ask", { question, videoId: result.id }));
+    } catch (err) {
+      setAskError(err instanceof Error ? err.message : "Request failed");
+    } finally {
+      setAsking(false);
     }
   };
 
@@ -44,7 +73,7 @@ const Page = () => {
       </h1>
       <p className="sub">Paste a public YouTube link to get an English summary with clickable timestamps.</p>
 
-      <form onSubmit={submit}>
+      <form onSubmit={analyse}>
         <input
           value={url}
           onChange={(e) => setUrl(e.target.value)}
@@ -57,16 +86,42 @@ const Page = () => {
 
       {result && (
         <div className="grid">
-          <div className="player">
-            <iframe
-              key={`${result.id}-${start}`}
-              src={`https://www.youtube.com/embed/${result.id}?start=${start}&autoplay=${start ? 1 : 0}`}
-              allow="autoplay; encrypted-media"
-              allowFullScreen
-              referrerPolicy="strict-origin-when-cross-origin"
-              title="Video"
-            />
+          <div>
+            <div className="player">
+              <iframe
+                key={`${result.id}-${start}`}
+                src={`https://www.youtube.com/embed/${result.id}?start=${start}&autoplay=${start ? 1 : 0}`}
+                allow="autoplay; encrypted-media"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+                title="Video"
+              />
+            </div>
+
+            <form onSubmit={ask} className="askform">
+              <input
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                placeholder="Ask about this video in English…"
+                aria-label="Question"
+              />
+              <button disabled={asking || question.trim().length < 3}>{asking ? "Thinking…" : "Ask"}</button>
+            </form>
+            {askError && <p className="err">{askError}</p>}
+            {answer && (
+              <div className="box answer">
+                <p>{answer.answer}</p>
+                <div className="cites">
+                  {answer.citations.map((c) => (
+                    <button key={c.time_label} type="button" className="ts" onClick={() => seek(c.start_seconds)}>
+                      ▶ {c.time_label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
+
           <div className="box">
             <span className="lang">{result.sourceLanguage} → English</span>
             <h2>{result.title}</h2>
@@ -74,7 +129,7 @@ const Page = () => {
             <div className="segs">
               {result.segments.map((s) => (
                 <div className="seg" key={s.time + s.english}>
-                  <button type="button" className="ts" onClick={() => setStart(Math.max(0, s.start - LEAD_IN))}>
+                  <button type="button" className="ts" onClick={() => seek(s.start)}>
                     {s.time}
                   </button>
                   <div>

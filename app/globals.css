@@ -22,3 +22,7 @@ button:disabled{opacity:.5;cursor:wait}
 .ts{font:13px ui-monospace,monospace;background:none;border:1px solid var(--rule);height:28px;padding:0 10px;border-radius:999px;color:var(--acc)}
 .ts:hover{background:var(--acc);color:#000}
 .orig{color:var(--mut);font-size:14px;margin:4px 0 0}
+.askform{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.answer{margin-top:14px}
+.answer p{margin:0 0 10px}
+.cites{display:flex;gap:8px;flex-wrap:wrap}
