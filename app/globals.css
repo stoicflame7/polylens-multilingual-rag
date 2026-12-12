@@ -26,3 +26,9 @@ button:disabled{opacity:.5;cursor:wait}
 .answer{margin-top:14px}
 .answer p{margin:0 0 10px}
 .cites{display:flex;gap:8px;flex-wrap:wrap}
+h3{margin:44px 0 12px;font-size:18px}
+.file{display:inline-flex;align-items:center;gap:12px;padding:12px 16px;border:1px dashed var(--rule);border-radius:12px;background:var(--card);cursor:pointer;color:var(--mut)}
+.file input{display:none}
+.ok{color:var(--acc);margin:12px 0 0}
+.chip{font:13px ui-monospace,monospace;border:1px solid var(--rule);border-radius:999px;padding:4px 10px;color:var(--mut)}
+.jump{margin-top:14px}

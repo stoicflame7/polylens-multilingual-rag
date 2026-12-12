@@ -4,8 +4,11 @@ import { useRef, useState } from "react";
 import type { VideoSummary, Segment } from "@/lib/schema";
 
 type Result = VideoSummary & { id: string; segments: Segment[] };
-type Citation = { time_label: string; start_seconds: number; english: string };
+type Citation =
+  | { kind: "video"; videoId: string; title: string; label: string; startSeconds: number }
+  | { kind: "pdf"; documentId: number; title: string; label: string; page: number };
 type Answer = { answer: string; citations: Citation[] };
+type PdfSaved = { title: string; filename: string; pages: unknown[] };
 
 // Model timestamps can be a few seconds off, so start playback slightly early.
 const LEAD_IN = 3;
@@ -21,17 +24,33 @@ const post = async <T,>(path: string, payload: unknown): Promise<T> => {
   return data;
 };
 
+const errorText = (err: unknown) => (err instanceof Error ? err.message : "Request failed");
+
 const Page = () => {
+  // 1. Video
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const playerRef = useRef<HTMLIFrameElement>(null);
 
+  // Ask about the current video
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState("");
   const [answer, setAnswer] = useState<Answer | null>(null);
+
+  // 2. PDF
+  const [uploading, setUploading] = useState(false);
+  const [pdfError, setPdfError] = useState("");
+  const [pdfSaved, setPdfSaved] = useState<PdfSaved | null>(null);
+
+  // 3. Ask everything
+  const [gQuestion, setGQuestion] = useState("");
+  const [gAsking, setGAsking] = useState(false);
+  const [gError, setGError] = useState("");
+  const [gAnswer, setGAnswer] = useState<Answer | null>(null);
+  const [jump, setJump] = useState<{ videoId: string; start: number; n: number } | null>(null);
 
   const seek = (seconds: number) => {
     const win = playerRef.current?.contentWindow;
@@ -51,7 +70,7 @@ const Page = () => {
     try {
       setResult(await post<Result>("/api/summarize", { url }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Request failed");
+      setError(errorText(err));
     } finally {
       setLoading(false);
     }
@@ -66,19 +85,56 @@ const Page = () => {
     try {
       setAnswer(await post<Answer>("/api/ask", { question, videoId: result.id }));
     } catch (err) {
-      setAskError(err instanceof Error ? err.message : "Request failed");
+      setAskError(errorText(err));
     } finally {
       setAsking(false);
+    }
+  };
+
+  const uploadPdf = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setPdfError("");
+    setPdfSaved(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/upload-pdf", { method: "POST", body: form });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Upload failed");
+      setPdfSaved(data);
+    } catch (err) {
+      setPdfError(errorText(err));
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const askAll = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGAsking(true);
+    setGError("");
+    setGAnswer(null);
+    setJump(null);
+    try {
+      setGAnswer(await post<Answer>("/api/ask", { question: gQuestion }));
+    } catch (err) {
+      setGError(errorText(err));
+    } finally {
+      setGAsking(false);
     }
   };
 
   return (
     <main>
       <h1>
-        Ask any Spanish or French video <em>in plain English.</em>
+        Ask any Spanish or French video or PDF <em>in plain English.</em>
       </h1>
-      <p className="sub">Paste a public YouTube link to get an English summary with clickable timestamps.</p>
+      <p className="sub">Add a YouTube link or a PDF, then ask questions. Answers come with a timestamp or page.</p>
 
+      <h3>1. Add a video</h3>
       <form onSubmit={analyse}>
         <input
           value={url}
@@ -109,7 +165,7 @@ const Page = () => {
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 placeholder="Ask about this video in English…"
-                aria-label="Question"
+                aria-label="Question about this video"
               />
               <button disabled={asking || question.trim().length < 3}>{asking ? "Thinking…" : "Ask"}</button>
             </form>
@@ -118,11 +174,13 @@ const Page = () => {
               <div className="box answer">
                 <p>{answer.answer}</p>
                 <div className="cites">
-                  {answer.citations.map((c) => (
-                    <button key={c.time_label} type="button" className="ts" onClick={() => seek(c.start_seconds)}>
-                      ▶ {c.time_label}
-                    </button>
-                  ))}
+                  {answer.citations.map((c) =>
+                    c.kind === "video" ? (
+                      <button key={c.label} type="button" className="ts" onClick={() => seek(c.startSeconds)}>
+                        ▶ {c.label}
+                      </button>
+                    ) : null,
+                  )}
                 </div>
               </div>
             )}
@@ -147,6 +205,67 @@ const Page = () => {
               ))}
             </div>
           </div>
+        </div>
+      )}
+
+      <h3>2. Add a PDF</h3>
+      <label className="file">
+        <input type="file" accept="application/pdf" onChange={uploadPdf} disabled={uploading} />
+        <span>{uploading ? "Reading the PDF…" : "Choose a PDF (up to 10 MB, about 10 pages)"}</span>
+      </label>
+      {pdfError && <p className="err">{pdfError}</p>}
+      {pdfSaved && (
+        <p className="ok">
+          Saved “{pdfSaved.title}” ({pdfSaved.pages.length} pages) from {pdfSaved.filename}
+        </p>
+      )}
+
+      <h3>3. Ask everything</h3>
+      <form onSubmit={askAll}>
+        <input
+          value={gQuestion}
+          onChange={(e) => setGQuestion(e.target.value)}
+          placeholder="Ask across all saved videos and PDFs, in English…"
+          aria-label="Question across everything"
+        />
+        <button disabled={gAsking || gQuestion.trim().length < 3}>{gAsking ? "Searching…" : "Ask"}</button>
+      </form>
+      {gError && <p className="err">{gError}</p>}
+      {gAnswer && (
+        <div className="box answer">
+          <p>{gAnswer.answer}</p>
+          <div className="cites">
+            {gAnswer.citations.map((c) =>
+              c.kind === "video" ? (
+                <button
+                  key={`${c.videoId}-${c.label}`}
+                  type="button"
+                  className="ts"
+                  onClick={() =>
+                    setJump((j) => ({ videoId: c.videoId, start: Math.max(0, c.startSeconds - LEAD_IN), n: (j?.n ?? 0) + 1 }))
+                  }
+                >
+                  ▶ {c.title} · {c.label}
+                </button>
+              ) : (
+                <span key={`${c.documentId}-${c.label}`} className="chip">
+                  PDF: {c.title} · {c.label}
+                </span>
+              ),
+            )}
+          </div>
+          {jump && (
+            <div className="player jump">
+              <iframe
+                key={`${jump.videoId}-${jump.start}-${jump.n}`}
+                src={`https://www.youtube.com/embed/${jump.videoId}?start=${jump.start}&autoplay=1`}
+                allow="autoplay; encrypted-media"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+                title="Cited video"
+              />
+            </div>
+          )}
         </div>
       )}
     </main>

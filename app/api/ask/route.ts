@@ -1,3 +1,4 @@
+import { generateWithRetry } from "@/lib/retry";
 import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -64,7 +65,7 @@ export const POST = async (req: Request) => {
       .join("\n\n");
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
-    const res = await ai.models.generateContent({
+    const res = await generateWithRetry({
       model: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",
       contents: `Answer the question in English using ONLY the sources below.
 If a source only covers the topic without giving the detail, say what it covers and cite it.

@@ -1,3 +1,4 @@
+import { generateWithRetry } from "@/lib/retry";
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 
@@ -29,7 +30,7 @@ Rules:
 
 export const analysePdf = async (pdf: Buffer): Promise<PdfAnalysis> => {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
-  const response = await ai.models.generateContent({
+  const response = await generateWithRetry({
     model: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",
     contents: [
       {

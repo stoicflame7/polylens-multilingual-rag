@@ -1,3 +1,4 @@
+import { generateWithRetry } from "@/lib/retry";
 import { GoogleGenAI } from "@google/genai";
 import { summarySchema, withSeconds } from "./schema";
 import { canonicalUrl } from "./youtube";
@@ -31,7 +32,7 @@ export const summarizeYouTube = async (videoId: string) => {
   if (!apiKey) throw new Error("GEMINI_API_KEY is not set. Add it to .env.local");
 
   const ai = new GoogleGenAI({ apiKey });
-  const response = await ai.models.generateContent({
+  const response = await generateWithRetry({
     model: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",
     contents: [
       {
