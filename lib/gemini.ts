@@ -21,6 +21,8 @@ Field rules:
 - onScreen: slide or on-screen text in the ORIGINAL language, "" if none.
 - english: English explanation of that segment.
 - detail: 2-3 English sentences stating the actual facts, definitions, numbers or steps explained in that segment, not just its topic.
+- Start a new segment at least every 30-40 seconds and cover the whole video: the last segment must start within the final 40 seconds.
+- Every question asked, definition, number and conclusion stated in the video must appear in some segment detail.
 Write every explanation in English. Only describe what is actually in the video.
 Never invent timestamps.`;
 
