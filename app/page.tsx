@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { VideoSummary, Segment } from "@/lib/schema";
 
 type Result = VideoSummary & { id: string; segments: Segment[] };
@@ -26,14 +26,21 @@ const Page = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
-  const [start, setStart] = useState(0);
+  const playerRef = useRef<HTMLIFrameElement>(null);
 
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState("");
   const [answer, setAnswer] = useState<Answer | null>(null);
 
-  const seek = (seconds: number) => setStart(Math.max(0, seconds - LEAD_IN));
+  const seek = (seconds: number) => {
+    const win = playerRef.current?.contentWindow;
+    if (!win) return;
+    const send = (func: string, args: unknown[] = []) =>
+      win.postMessage(JSON.stringify({ event: "command", func, args }), "*");
+    send("seekTo", [Math.max(0, seconds - LEAD_IN), true]);
+    send("playVideo");
+  };
 
   const analyse = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,7 +50,6 @@ const Page = () => {
     setAnswer(null);
     try {
       setResult(await post<Result>("/api/summarize", { url }));
-      setStart(0);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Request failed");
     } finally {
@@ -89,8 +95,8 @@ const Page = () => {
           <div>
             <div className="player">
               <iframe
-                key={`${result.id}-${start}`}
-                src={`https://www.youtube.com/embed/${result.id}?start=${start}&autoplay=${start ? 1 : 0}`}
+                ref={playerRef}
+                src={`https://www.youtube.com/embed/${result.id}?enablejsapi=1`}
                 allow="autoplay; encrypted-media"
                 allowFullScreen
                 referrerPolicy="strict-origin-when-cross-origin"
