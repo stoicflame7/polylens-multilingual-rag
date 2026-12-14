@@ -29,3 +29,4 @@ export const withSeconds = (s: VideoSummary): VideoSummary & { segments: Segment
   ...s,
   segments: s.segments.map((seg) => ({ ...seg, start: toSeconds(seg.time) })),
 });
+export type TimedSummary = Omit<VideoSummary, "segments"> & { segments: Segment[] };

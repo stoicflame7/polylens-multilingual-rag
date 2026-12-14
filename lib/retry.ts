@@ -1,22 +1,32 @@
-import { GoogleGenAI, type GenerateContentParameters } from "@google/genai";
+import { GoogleGenAI } from "@google/genai";
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Running totals of Gemini chat-model usage, read by the benchmark. */
+export const usage = { calls: 0, inputTokens: 0, outputTokens: 0 };
 
-const isTransient = (e: unknown): boolean => {
-  const status = (e as { status?: number } | null)?.status;
-  const message = e instanceof Error ? e.message : String(e);
-  return status === 503 || status === 429 || status === 500 || /UNAVAILABLE|high demand|RESOURCE_EXHAUSTED|"code":(429|500|503)/.test(message);
+export const resetUsage = () => {
+  usage.calls = 0;
+  usage.inputTokens = 0;
+  usage.outputTokens = 0;
 };
 
-/** Calls Gemini and retries with 2s, 4s, 8s pauses when the service is overloaded. */
-export const generateWithRetry = async (params: GenerateContentParameters, attempts = 4) => {
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
-  for (let i = 0; ; i++) {
+const TRANSIENT = /503|429|500|UNAVAILABLE|high demand|RESOURCE_EXHAUSTED/i;
+
+type Params = Parameters<GoogleGenAI["models"]["generateContent"]>[0];
+
+export const generateWithRetry = async (params: Params, attempts = 4) => {
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  for (let attempt = 1; ; attempt++) {
     try {
-      return await ai.models.generateContent(params);
+      const res = await ai.models.generateContent(params);
+      usage.calls += 1;
+      usage.inputTokens += res.usageMetadata?.promptTokenCount ?? 0;
+      usage.outputTokens +=
+        (res.usageMetadata?.candidatesTokenCount ?? 0) + (res.usageMetadata?.thoughtsTokenCount ?? 0);
+      return res;
     } catch (e) {
-      if (i >= attempts - 1 || !isTransient(e)) throw e;
-      await sleep(2000 * 2 ** i);
+      const message = e instanceof Error ? e.message : String(e);
+      if (attempt >= attempts || !TRANSIENT.test(message)) throw e;
+      await new Promise((r) => setTimeout(r, 2000 * 2 ** (attempt - 1)));
     }
   }
 };

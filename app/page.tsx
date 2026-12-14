@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { VideoSummary, Segment } from "@/lib/schema";
+import type { TimedSummary, Segment } from "@/lib/schema";
 
-type Result = VideoSummary & { id: string; segments: Segment[] };
+type Result = TimedSummary & { id: string };
 type Citation =
   | { kind: "video"; videoId: string; title: string; label: string; startSeconds: number }
   | { kind: "pdf"; documentId: number; title: string; label: string; page: number }

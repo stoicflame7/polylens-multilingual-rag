@@ -1,8 +1,8 @@
 import { sql } from "./db";
 import { embedDocuments, toVector } from "./embed";
-import type { VideoSummary, Segment } from "./schema";
+import type { TimedSummary, Segment } from "./schema";
 
-type Analysed = VideoSummary & { segments: Segment[] };
+type Analysed = TimedSummary;
 
 /** Text embedded for each segment: English + original speech + on-screen text. */
 const segmentText = (s: Segment) => [s.english, s.detail, s.speech, s.onScreen].filter(Boolean).join("\n");
