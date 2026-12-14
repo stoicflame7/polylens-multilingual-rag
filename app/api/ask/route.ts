@@ -1,53 +1,26 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { answerFrom, mergeHits, retrieve } from "@/lib/rag";
-import { verifyAnswer, type ClaimCheck } from "@/lib/verify";
+import { saveVideo } from "@/lib/store";
+import { summarizeUpload, videoIdFor } from "@/lib/upload-video";
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 
-const MAX_ATTEMPTS = 3;
-
-const body = z.object({ question: z.string().min(3), videoId: z.string().optional() });
+const MAX_BYTES = 50 * 1024 * 1024;
+const TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 
 export const POST = async (req: Request) => {
-  const parsed = body.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Send { question }." }, { status: 400 });
-  const { question, videoId } = parsed.data;
+  const form = await req.formData().catch(() => null);
+  const file = form?.get("file");
+
+  if (!(file instanceof File)) return NextResponse.json({ error: "Send a video as form field 'file'." }, { status: 400 });
+  if (!TYPES.includes(file.type)) return NextResponse.json({ error: "Only MP4, WebM or MOV videos are supported." }, { status: 400 });
+  if (file.size > MAX_BYTES) return NextResponse.json({ error: "Video is over 50 MB." }, { status: 400 });
 
   try {
-    let hits = await retrieve(question, videoId);
-    if (hits.length === 0) return NextResponse.json({ answer: "Nothing saved yet.", citations: [], verified: true, attempts: [] });
-
-    const attempts: { attempt: number; unsupported: string[]; sources: number }[] = [];
-    let out = await answerFrom(question, hits);
-    let unsupported: ClaimCheck[] = [];
-
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      const claims = await verifyAnswer(out.answer, hits);
-      unsupported = claims.filter((c) => !c.supported);
-      attempts.push({ attempt, unsupported: unsupported.map((c) => c.claim), sources: hits.length });
-
-      if (unsupported.length === 0 || attempt === MAX_ATTEMPTS) break;
-
-      // Search again using the unsupported claims, add any new sources, and rewrite the answer.
-      const extra = await retrieve(`${question} ${unsupported.map((c) => c.claim).join(" ")}`, videoId);
-      hits = mergeHits(hits, extra);
-      out = await answerFrom(question, hits);
-    }
-
-    const citations = hits
-      .map((h, i) => ({ id: `S${i + 1}`, ...h }))
-      .filter((h) => out.cited.includes(h.id))
-      .map(({ text: _text, ...rest }) => rest);
-
-    return NextResponse.json({
-      answer: out.answer,
-      verified: unsupported.length === 0,
-      unsupportedClaims: unsupported.map((c) => c.claim),
-      attempts,
-      citations,
-      retrieved: hits.map((h) => `${h.kind}:${h.label}`),
-    });
+    const data = Buffer.from(await file.arrayBuffer());
+    const id = videoIdFor(data);
+    const analysis = await summarizeUpload(data, file.type);
+    await saveVideo(id, analysis);
+    return NextResponse.json({ id, filename: file.name, ...analysis });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Failed." }, { status: 500 });
   }

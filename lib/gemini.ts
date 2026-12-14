@@ -3,7 +3,7 @@ import { GoogleGenAI } from "@google/genai";
 import { summarySchema, withSeconds } from "./schema";
 import { canonicalUrl } from "./youtube";
 
-const PROMPT = `You are analysing a video that is in Spanish or French.
+export const PROMPT = `You are analysing a video that is in Spanish or French.
 Watch it and listen to it. Return ONLY JSON with this exact shape:
 {
   "title": string,
