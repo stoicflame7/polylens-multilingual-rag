@@ -13,9 +13,12 @@ const answerSchema = z.object({ answer: z.string(), cited: z.array(z.string()) }
 type VideoRow = { video_id: string; title: string; time_label: string; start_seconds: number; english: string; detail: string; speech: string; on_screen: string; score: number };
 type PdfRow = { document_id: number; title: string; filename: string; page_number: number; english: string; original: string; score: number };
 
+type ImageRow = { id: number; title: string; text_english: string; text_original: string; description: string; score: number };
+
 type Hit =
   | { kind: "video"; videoId: string; title: string; label: string; startSeconds: number; text: string; score: number }
-  | { kind: "pdf"; documentId: number; title: string; label: string; page: number; text: string; score: number };
+  | { kind: "pdf"; documentId: number; title: string; label: string; page: number; text: string; score: number }
+  | { kind: "image"; imageId: number; title: string; label: string; text: string; score: number };
 
 const TOP_K = 6;
 
@@ -45,6 +48,15 @@ export const POST = async (req: Request) => {
           order by p.embedding <=> ${vector}::vector
           limit ${TOP_K}`;
 
+    const imageRows = videoId
+      ? []
+      : await sql<ImageRow[]>`
+          select id, title, text_english, text_original, description,
+                 1 - (embedding <=> ${vector}::vector) as score
+          from images
+          order by embedding <=> ${vector}::vector
+          limit ${TOP_K}`;
+
     const hits: Hit[] = [
       ...videoRows.map((r): Hit => ({
         kind: "video", videoId: r.video_id, title: r.title, label: r.time_label, startSeconds: r.start_seconds,
@@ -54,6 +66,10 @@ export const POST = async (req: Request) => {
         kind: "pdf", documentId: r.document_id, title: r.title, label: `page ${r.page_number}`, page: r.page_number,
         text: r.english, score: r.score,
       })),
+      ...imageRows.map((r): Hit => ({
+        kind: "image", imageId: r.id, title: r.title, label: "image",
+        text: `${r.description}\nText: ${r.text_english}\nOriginal: ${r.text_original}`, score: r.score,
+      })),
     ]
       .sort((a, b) => b.score - a.score)
       .slice(0, TOP_K * 2);
@@ -61,7 +77,7 @@ export const POST = async (req: Request) => {
     if (hits.length === 0) return NextResponse.json({ answer: "Nothing saved yet.", citations: [] });
 
     const context = hits
-      .map((h, i) => `[S${i + 1}] ${h.kind === "video" ? "Video" : "PDF"}: ${h.title} (${h.label})\n${h.text}`)
+      .map((h, i) => `[S${i + 1}] ${h.kind === "video" ? "Video" : h.kind === "pdf" ? "PDF" : "Image"}: ${h.title} (${h.label})\n${h.text}`)
       .join("\n\n");
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });

@@ -6,7 +6,8 @@ import type { VideoSummary, Segment } from "@/lib/schema";
 type Result = VideoSummary & { id: string; segments: Segment[] };
 type Citation =
   | { kind: "video"; videoId: string; title: string; label: string; startSeconds: number }
-  | { kind: "pdf"; documentId: number; title: string; label: string; page: number };
+  | { kind: "pdf"; documentId: number; title: string; label: string; page: number }
+  | { kind: "image"; imageId: number; title: string; label: string };
 type Answer = { answer: string; citations: Citation[] };
 type PdfSaved = { title: string; filename: string; pages: unknown[] };
 
@@ -108,6 +109,31 @@ const Page = () => {
       setPdfError(errorText(err));
     } finally {
       setUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const [imgUploading, setImgUploading] = useState(false);
+  const [imgError, setImgError] = useState("");
+  const [imgSaved, setImgSaved] = useState<{ imageId: number; title: string; filename: string } | null>(null);
+
+  const uploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImgUploading(true);
+    setImgError("");
+    setImgSaved(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/upload-image", { method: "POST", body: form });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Upload failed");
+      setImgSaved(data);
+    } catch (err) {
+      setImgError(errorText(err));
+    } finally {
+      setImgUploading(false);
       e.target.value = "";
     }
   };
@@ -220,7 +246,19 @@ const Page = () => {
         </p>
       )}
 
-      <h3>3. Ask everything</h3>
+      <h3>3. Add an image</h3>
+      <label className="file">
+        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={uploadImage} disabled={imgUploading} />
+        <span>{imgUploading ? "Reading the image…" : "Choose an image (PNG, JPG or WebP, up to 5 MB)"}</span>
+      </label>
+      {imgError && <p className="err">{imgError}</p>}
+      {imgSaved && (
+        <p className="ok">
+          Saved “{imgSaved.title}” from {imgSaved.filename}
+        </p>
+      )}
+
+      <h3>4. Ask everything</h3>
       <form onSubmit={askAll}>
         <input
           value={gQuestion}
@@ -247,10 +285,15 @@ const Page = () => {
                 >
                   ▶ {c.title} · {c.label}
                 </button>
-              ) : (
+              ) : c.kind === "pdf" ? (
                 <span key={`${c.documentId}-${c.label}`} className="chip">
                   PDF: {c.title} · {c.label}
                 </span>
+              ) : (
+                <a key={`img-${c.imageId}`} href={`/api/image/${c.imageId}`} target="_blank" rel="noreferrer" className="thumb">
+                  <img src={`/api/image/${c.imageId}`} alt={c.title} />
+                  <span>{c.title}</span>
+                </a>
               ),
             )}
           </div>
