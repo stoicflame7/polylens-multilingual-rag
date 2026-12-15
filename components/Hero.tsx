@@ -23,7 +23,7 @@ const button: CSSProperties = {
 };
 
 export const Hero = () => (
-  <section style={{ position: "relative", minHeight: "92vh", overflow: "hidden", background: "#000", display: "grid", placeItems: "center" }}>
+  <section style={{ position: "relative", minHeight: "92svh", overflow: "hidden", background: "#000", display: "grid", placeItems: "center" }}>
     <Aether />
     <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at center, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 70%)" }} />
     <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 160, background: "linear-gradient(to bottom, transparent, #000)" }} />

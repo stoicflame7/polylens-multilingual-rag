@@ -203,7 +203,7 @@ const Page = () => {
       <Hero />
       <main id="app">
       <p className="sub">Add a YouTube link, PDF or image, then ask questions. Answers come with a timestamp or page.</p>
-      <h3>1. Add a video</h3>
+      <section className="card"><h3>Add a video</h3>
       <form onSubmit={analyse}>
         <input
           value={url}
@@ -286,7 +286,7 @@ const Page = () => {
         </div>
       )}
 
-      <h3>2. Add a PDF</h3>
+      </section><section className="card"><h3>Add a PDF</h3>
       <label className="file">
         <input type="file" accept="application/pdf" onChange={uploadPdf} disabled={uploading} />
         <span>{uploading ? "Reading the PDF…" : "Choose a PDF (up to 10 MB, about 10 pages)"}</span>
@@ -298,7 +298,7 @@ const Page = () => {
         </p>
       )}
 
-      <h3>3. Add an image</h3>
+      </section><section className="card"><h3>Add an image</h3>
       <label className="file">
         <input type="file" accept="image/png,image/jpeg,image/webp" onChange={uploadImage} disabled={imgUploading} />
         <span>{imgUploading ? "Reading the image…" : "Choose an image (PNG, JPG or WebP, up to 5 MB)"}</span>
@@ -310,7 +310,7 @@ const Page = () => {
         </p>
       )}
 
-      <h3>4. Ask everything</h3>
+      </section><section className="card"><h3>Ask everything</h3>
       <form onSubmit={askAll}>
         <input
           value={gQuestion}
@@ -368,8 +368,10 @@ const Page = () => {
           )}
         </div>
       )}
-          </main>
+                 </section>
+      </main>
     </>
   );
 };
+
 export default Page;
