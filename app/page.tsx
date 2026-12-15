@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { TimedSummary, Segment } from "@/lib/schema";
-
+import { Hero } from "@/components/Hero";
 type Result = TimedSummary & { id: string };
 type Citation =
   | { kind: "video"; videoId: string; title: string; label: string; startSeconds: number }
@@ -198,13 +198,11 @@ const Page = () => {
     }
   };
 
-  return (
-    <main>
-      <h1>
-        Ask any Spanish or French video or PDF <em>in plain English.</em>
-      </h1>
-      <p className="sub">Add a YouTube link or a PDF, then ask questions. Answers come with a timestamp or page.</p>
-
+    return (
+    <>
+      <Hero />
+      <main id="app">
+      <p className="sub">Add a YouTube link, PDF or image, then ask questions. Answers come with a timestamp or page.</p>
       <h3>1. Add a video</h3>
       <form onSubmit={analyse}>
         <input
@@ -370,8 +368,8 @@ const Page = () => {
           )}
         </div>
       )}
-    </main>
+          </main>
+    </>
   );
 };
-
 export default Page;
